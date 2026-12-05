@@ -33,8 +33,8 @@
         <?php endforeach; ?>
       </div>
 
-      <button class="btn btn-gold btn-block btn-lg" id="btn-pay">Payer <span id="pay-amount">1 000 FCFA</span> ⚡</button>
-      <p class="tiny muted center mt-2">🔒 Paiement <b>simulé</b> pour cette version de démonstration — aucun débit réel n'est effectué.</p>
+      <button class="btn btn-gold btn-block btn-lg" id="btn-pay">Payer <span id="pay-amount">1 000 FCFA</span></button>
+      <p class="tiny muted center mt-2"><?php echo icon('shield') ?> Paiement <b>simulé</b> pour cette version de démonstration — aucun débit réel n'est effectué.</p>
     </div>
   </div>
 

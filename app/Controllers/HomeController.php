@@ -5,7 +5,6 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Database;
-use App\Services\ExperienceService;
 use App\Services\MatchmakingService;
 use App\Services\RankingService;
 
@@ -28,29 +27,54 @@ class HomeController extends Controller
     public function dashboard(): void
     {
         $user = $this->requireAuth();
-        [$inLevel, $need, $pct] = ExperienceService::progress((int)$user['total_xp']);
 
         $games = Database::all('SELECT * FROM games WHERE status = "active" ORDER BY id');
         $soon = Database::all('SELECT * FROM games WHERE status = "inactive" ORDER BY id');
 
-        $history = Database::all(
-            'SELECT m.id, m.status, m.result, m.finished_at, m.created_at, g.name AS game_name, q.name AS queue_name,
-                    mp.entry_amount, mp.result AS my_result, mp.xp_earned,
-                    opp.username AS opponent, opp.avatar AS opponent_avatar
-             FROM match_players mp
-             JOIN matches m ON m.id = mp.match_id
-             JOIN games g ON g.id = m.game_id
-             JOIN queues q ON q.id = m.queue_id
-             LEFT JOIN match_players mpo ON mpo.match_id = m.id AND mpo.user_id <> mp.user_id
-             LEFT JOIN users opp ON opp.id = mpo.user_id
-             WHERE mp.user_id = ?
-             ORDER BY m.id DESC LIMIT 5', [$user['id']]);
+        // Popularité : nombre de parties terminées par jeu
+        $counts = [];
+        foreach (Database::all(
+            'SELECT game_id, COUNT(*) AS n FROM matches WHERE status = "finished" GROUP BY game_id'
+        ) as $row) {
+            $counts[(int)$row['game_id']] = (int)$row['n'];
+        }
+        $popular = $games;
+        usort($popular, fn (array $a, array $b) => ($counts[(int)$b['id']] ?? 0) <=> ($counts[(int)$a['id']] ?? 0));
+        $popularCount = $counts;
+
+        // Actualités de la plateforme
+        $season = RankingService::currentSeason();
+        $seasonEnds = $season ? strtotime($season['ends_at']) : null;
+        $seasonDays = $seasonEnds ? max(0, (int)ceil(($seasonEnds - time()) / 86400)) : null;
+        $playersCount = (int)Database::value('SELECT COUNT(*) FROM users WHERE status = "active"');
+        $matchesCount = (int)Database::value('SELECT COUNT(*) FROM matches WHERE status = "finished"');
+        $coinsWon = (int)Database::value(
+            'SELECT COALESCE(SUM(total_reward), 0) FROM matches WHERE status = "finished" AND winner_id IS NOT NULL'
+        );
+
+        $news = [
+            ['icon' => 'trophy', 'tone' => 'gold', 'title' => 'Saison en cours',
+             'text' => $season
+                ? 'La ' . $season['name'] . ' se termine dans ' . $seasonDays . ' jour(s). Chaque victoire compte pour le classement final !'
+                : 'Une nouvelle saison arrive bientôt. Préparez vos stratégies !',
+             'cta' => ['label' => 'Voir le classement', 'url' => 'classement']],
+            ['icon' => 'sparkles', 'tone' => 'violet', 'title' => 'Nouveaux jeux en préparation',
+             'text' => 'Dames Éclair, Yam’s Pro et Bataille Royale arrivent bientôt dans l’arène. Restez à l’affût !',
+             'cta' => null],
+            ['icon' => 'flame', 'tone' => 'red', 'title' => 'La communauté s’agrandit',
+             'text' => $playersCount . ' joueurs actifs, ' . $matchesCount . ' confrontations jouées et '
+                . number_format($coinsWon, 0, ',', ' ') . ' Coins redistribués aux vainqueurs.',
+             'cta' => null],
+            ['icon' => 'gift', 'tone' => 'green', 'title' => 'Recharges de Coins',
+             'text' => 'Rechargez votre portefeuille en quelques secondes via Airtel Money ou Moov Money (paiement simulé en démonstration).',
+             'cta' => ['label' => 'Aller à la boutique', 'url' => 'boutique']],
+        ];
 
         $activeMatch = MatchmakingService::activeMatch((int)$user['id']);
         $activeEntry = MatchmakingService::activeEntry((int)$user['id']);
 
         $this->view('home/dashboard', compact(
-            'user', 'inLevel', 'need', 'pct', 'games', 'soon', 'history', 'activeMatch', 'activeEntry'
+            'user', 'games', 'soon', 'popular', 'popularCount', 'news', 'activeMatch', 'activeEntry'
         ), 'main');
     }
 }

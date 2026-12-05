@@ -1,7 +1,7 @@
 <?php $title = 'Salle d\'attente'; ?>
 <div class="waiting-wrap">
   <div class="waiting-card">
-    <div class="pulse-ring"><div class="core">⚔️</div></div>
+    <div class="pulse-ring"><div class="core"><?= icon('gamepad') ?></div></div>
     <h2 style="font-family:var(--font-display);font-size:24px">Recherche d'un adversaire<span class="dots"></span></h2>
     <p class="muted mt-1" style="font-size:14px">
       <?= e($entry['game_name']) ?> · File <b class="violet"><?= e($entry['queue_name']) ?></b> ·

@@ -9,7 +9,7 @@ function endsIn(string $endsAt): array {
 ?>
 <div class="page-head">
   <div>
-    <h1>Classement 🏆</h1>
+    <h1><?= icon("trophy") ?> Classement</h1>
     <p>Les classements sont basés sur les victoires de la saison. Égalité départagée au taux de victoire.</p>
   </div>
 </div>

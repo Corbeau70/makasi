@@ -7,17 +7,17 @@
   </div>
   <div class="card" style="padding:14px 20px">
     <div class="game-meta" style="font-size:13px">
-      <span>🎯 <?= e($game['category']) ?></span>
-      <span>👥 <?= (int)$game['min_players'] ?>–<?= (int)$game['max_players'] ?> joueurs</span>
-      <span>⏱ ~<?= (int)$game['average_duration'] ?> min</span>
+      <span><?php echo icon('target') ?> <?= e($game['category']) ?></span>
+      <span><?php echo icon('users') ?> <?= (int)$game['min_players'] ?>–<?= (int)$game['max_players'] ?> joueurs</span>
+      <span><?php echo icon('clock') ?> ~<?= (int)$game['average_duration'] ?> min</span>
     </div>
   </div>
 </div>
 
 <?php if ($activeMatch): ?>
-  <div class="flash flash-info">⚔️ Une partie est déjà en cours — <a href="<?= url('partie/'.$activeMatch['id']) ?>" style="text-decoration:underline;font-weight:700">y retourner</a></div>
+  <div class="flash flash-info"><?php echo icon('gamepad') ?> Une partie est déjà en cours — <a href="<?= url('partie/'.$activeMatch['id']) ?>" style="text-decoration:underline;font-weight:700">y retourner</a></div>
 <?php elseif ($activeEntry): ?>
-  <div class="flash flash-info">⏳ Vous êtes déjà en recherche (file <?= e($activeEntry['queue_name']) ?>) — <a href="<?= url('salle-attente') ?>" style="text-decoration:underline;font-weight:700">salle d'attente</a></div>
+  <div class="flash flash-info"><?php echo icon('clock') ?> Vous êtes déjà en recherche (file <?= e($activeEntry['queue_name']) ?>) — <a href="<?= url('salle-attente') ?>" style="text-decoration:underline;font-weight:700">salle d'attente</a></div>
 <?php endif; ?>
 
 <div class="dash-grid">
@@ -30,7 +30,7 @@
         $enough = (int)$user['balance_available'] >= (int)$q['entry_amount'];
         $tier = (int)$q['min_level'] >= 72 ? 'tier-high' : ((int)$q['min_level'] >= 13 ? 'tier-mid' : 'tier-low'); ?>
         <div class="queue-card <?= $unlocked ? '' : 'locked' ?>">
-          <?php if (!$unlocked): ?><div class="lock-overlay">🔒</div><?php endif; ?>
+          <?php if (!$unlocked): ?><div class="lock-overlay"><?php echo icon('lock') ?></div><?php endif; ?>
           <div class="rank <?= $tier ?>"><?= e($q['name']) ?></div>
           <h4>File <?= e($q['name']) ?></h4>
           <div class="amount"><?= coins((int)$q['entry_amount']) ?><small>Coins engagés</small></div>
@@ -41,7 +41,7 @@
             <button class="btn btn-ghost btn-sm btn-block" disabled style="cursor:not-allowed">Coins insuffisants</button>
             <a class="link-btn tiny center" style="display:block;margin-top:8px" href="<?= url('boutique') ?>">Acheter des Coins →</a>
           <?php else: ?>
-            <button class="btn btn-ghost btn-sm btn-block" disabled style="cursor:not-allowed">🔒 Niveau <?= (int)$q['min_level'] ?> requis</button>
+            <button class="btn btn-ghost btn-sm btn-block" disabled style="cursor:not-allowed"><?php echo icon('lock') ?> Niveau <?= (int)$q['min_level'] ?> requis</button>
           <?php endif; ?>
         </div>
       <?php endforeach; ?>

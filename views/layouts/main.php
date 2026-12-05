@@ -10,7 +10,7 @@ $flashError = flash('error'); $flashSuccess = flash('success'); $flashInfo = fla
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title><?= e($title ?? 'MAKASI') ?> — MAKASI</title>
 <meta name="description" content="MAKASI — Arène de jeux de société en ligne. Défiez d'autres joueurs, montez en niveau et remportez des Coins.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,12 +29,6 @@ $flashError = flash('error'); $flashSuccess = flash('success'); $flashInfo = fla
       <span class="brand-mark">M</span>
       <span class="brand-name">MAKASI</span>
     </a>
-    <nav class="main-nav">
-      <a href="<?= url('accueil') ?>" class="<?= $active === 'accueil' ? 'active' : '' ?>">🏠 <span>Accueil</span></a>
-      <a href="<?= url('classement') ?>" class="<?= $active === 'classement' ? 'active' : '' ?>">🏆 <span>Classement</span></a>
-      <a href="<?= url('social') ?>" class="<?= $active === 'social' ? 'active' : '' ?>">👥 <span>Amis</span></a>
-      <a href="<?= url('boutique') ?>" class="<?= $active === 'boutique' ? 'active' : '' ?>">🛒 <span>Boutique</span></a>
-    </nav>
   </div>
 
   <div class="topbar-right">
@@ -50,7 +44,7 @@ $flashError = flash('error'); $flashSuccess = flash('success'); $flashInfo = fla
 
     <div class="notif-wrap">
       <button class="icon-btn" id="notif-btn" aria-label="Notifications">
-        🔔<span class="notif-dot hidden" id="notif-dot"></span>
+        <?= icon('bell') ?><span class="notif-dot hidden" id="notif-dot"></span>
       </button>
       <div class="notif-panel hidden" id="notif-panel">
         <div class="notif-head"><b>Notifications</b><button id="notif-readall" class="link-btn">Tout marquer comme lu</button></div>
@@ -63,17 +57,36 @@ $flashError = flash('error'); $flashSuccess = flash('success'); $flashInfo = fla
       <span class="user-name"><?= e($me['username']) ?></span>
     </a>
 
-    <a class="btn btn-ghost btn-sm logout-link" href="<?= url('deconnexion') ?>">Déconnexion</a>
+    <a class="btn btn-ghost btn-sm logout-link" href="<?= url('deconnexion') ?>" aria-label="Déconnexion"><span class="logout-label">Déconnexion</span><?= icon('logout') ?></a>
   </div>
 </header>
+
+<nav class="bottom-nav" aria-label="Navigation principale">
+  <a href='<?= url('accueil') ?>' class='<?= $active === 'accueil' ? 'active' : '' ?>'>
+    <?= icon('home') ?>
+    <span>Accueil</span>
+  </a>
+  <a href='<?= url('classement') ?>' class='<?= $active === 'classement' ? 'active' : '' ?>'>
+    <?= icon('trophy') ?>
+    <span>Classement</span>
+  </a>
+  <a href='<?= url('social') ?>' class='<?= $active === 'social' ? 'active' : '' ?>'>
+    <?= icon('users') ?>
+    <span>Amis</span>
+  </a>
+  <a href='<?= url('boutique') ?>' class='<?= $active === 'boutique' ? 'active' : '' ?>'>
+    <?= icon('cart') ?>
+    <span>Boutique</span>
+  </a>
+</nav>
 <?php else: ?>
 <header class="topbar guest">
   <a class="brand" href="<?= url('') ?>">
     <span class="brand-mark">M</span><span class="brand-name">MAKASI</span>
   </a>
   <nav class="main-nav">
-    <a href="<?= url('') ?>">Accueil</a>
-    <a href="<?= url('classement') ?>">Classement</a>
+    <a href="<?= url('') ?>"><?= icon('home') ?>Accueil</a>
+    <a href="<?= url('classement') ?>"><?= icon('trophy') ?>Classement</a>
   </nav>
   <div class="topbar-right">
     <a class="btn btn-ghost btn-sm" href="<?= url('connexion') ?>">Connexion</a>

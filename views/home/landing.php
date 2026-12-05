@@ -24,7 +24,7 @@
       <div class="game-body">
         <h3><?= e($g['name']) ?></h3>
         <p><?= e($g['description']) ?></p>
-        <div class="game-meta"><span>🎯 <?= e($g['category']) ?></span><span>👥 <?= (int)$g['min_players'] ?>–<?= (int)$g['max_players'] ?> joueurs</span><span>⏱ ~<?= (int)$g['average_duration'] ?> min</span></div>
+        <div class="game-meta"><span><?php echo icon('target') ?> <?= e($g['category']) ?></span><span><?php echo icon('users') ?> <?= (int)$g['min_players'] ?>–<?= (int)$g['max_players'] ?> joueurs</span><span><?php echo icon('clock') ?> ~<?= (int)$g['average_duration'] ?> min</span></div>
       </div>
       <a class="btn btn-primary" href="<?= url('connexion') ?>">Rejoindre l'arène</a>
     </article>
@@ -38,7 +38,7 @@
       <div class="game-body">
         <h3><?= e($g['name']) ?></h3>
         <p><?= e($g['description']) ?></p>
-        <div class="game-meta"><span>🎯 <?= e($g['category']) ?></span></div>
+        <div class="game-meta"><span><?php echo icon('target') ?> <?= e($g['category']) ?></span></div>
       </div>
       <span class="btn btn-ghost" style="cursor:default">En préparation</span>
     </article>
@@ -48,9 +48,9 @@
 <div class="section-title">Comment ça marche</div>
 <div class="feature-grid">
   <div class="feature"><div class="ico">🪙</div><h3>Achetez des Coins</h3><p>Convertissez vos FCFA en Coins depuis la boutique (1 FCFA = 17 Coins) via Airtel Money ou Moov Money.</p></div>
-  <div class="feature"><div class="ico">⏳</div><h3>Choisissez votre file</h3><p>Chaque file (F → S) a un niveau minimum et un engagement prédéfini. Le matchmaking vous associe automatiquement.</p></div>
-  <div class="feature"><div class="ico">⚔️</div><h3>Affrontez votre rival</h3><p>Parties synchronisées en temps réel, chronomètre de tour, revanche en 6 secondes après la confrontation.</p></div>
-  <div class="feature"><div class="ico">🏆</div><h3>Gagnez tout le pot</h3><p>Le vainqueur remporte la totalité des engagements. Chaque partie rapporte aussi de l'XP pour débloquer les files supérieures.</p></div>
+  <div class="feature"><div class="ico"><?php echo icon('clock') ?></div><h3>Choisissez votre file</h3><p>Chaque file (F → S) a un niveau minimum et un engagement prédéfini. Le matchmaking vous associe automatiquement.</p></div>
+  <div class="feature"><div class="ico"><?php echo icon('gamepad') ?></div><h3>Affrontez votre rival</h3><p>Parties synchronisées en temps réel, chronomètre de tour, revanche en 6 secondes après la confrontation.</p></div>
+  <div class="feature"><div class="ico"><?php echo icon('trophy') ?></div><h3>Gagnez tout le pot</h3><p>Le vainqueur remporte la totalité des engagements. Chaque partie rapporte aussi de l'XP pour débloquer les files supérieures.</p></div>
 </div>
 
 <?php if ($topPlayers): ?>

@@ -1,7 +1,7 @@
 <?php $title = 'Espace social'; ?>
 <div class="page-head">
   <div>
-    <h1>Espace social 👥</h1>
+    <h1><?= icon("users") ?> Espace social</h1>
     <p>Amis, messagerie et défis directs entre amis.</p>
   </div>
 </div>
@@ -22,7 +22,7 @@
     </div>
 
     <div class="card hidden" id="invitations-card">
-      <div class="card-title">Défis reçus ⚔️</div>
+      <div class="card-title">Défis reçus <?= icon('gamepad') ?></div>
       <div id="invitations-list"></div>
     </div>
 

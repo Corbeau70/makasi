@@ -16,10 +16,34 @@ $palettes = ['v1' => '#8b5cf6,#d946ef', 'v2' => '#0ea5e9,#22d3ee', 'v3' => '#f59
       </div>
     </div>
   </div>
-  <a class="btn btn-ghost btn-sm" href="<?= url('social') ?>">👥 Mes amis</a>
+  <a class="btn btn-ghost btn-sm" href="<?= url('social') ?>"><?= icon('users') ?> Mes amis</a>
 </div>
 
-<div class="section-title" style="margin-top:0">Statistiques générales</div>
+<div class="section-title" style="margin-top:0"><?= icon('wallet') ?> Portefeuille</div>
+<div class="dash-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 26px">
+  <div class="balance-card">
+    <div class="lbl"><?= icon('coin') ?> Solde disponible</div>
+    <div class="val"><?= coins((int)$user['balance_available']) ?> <small style="font-size:15px">Coins</small></div>
+    <?php if ((int)$user['balance_reserved'] > 0): ?>
+      <div class="sub">⟳ <?= coins((int)$user['balance_reserved']) ?> Coins réservés</div>
+    <?php endif; ?>
+    <div class="mt-2"><a class="btn btn-gold btn-sm" href="<?= url('portefeuille') ?>"><?= icon('wallet') ?> Gérer mon portefeuille</a></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><?= icon('star') ?> Progression</div>
+    <div style="display:flex;align-items:center;gap:14px">
+      <span class="lvl-badge" style="width:52px;height:52px;font-size:19px"><?= (int)$user['current_level'] ?></span>
+      <div style="flex:1">
+        <div style="font-size:13px;margin-bottom:7px"><b>Niveau <?= (int)$user['current_level'] ?></b> — <?= $inLevel ?>/<?= $need ?> XP</div>
+        <div class="xp-bar" style="width:100%"><div class="xp-fill" style="width:<?= $pct ?>%"></div></div>
+      </div>
+    </div>
+    <div class="tiny muted mt-2">Victoire +5 XP · Nul +3 XP · Défaite +1 XP</div>
+    <a class="btn btn-ghost btn-sm btn-block mt-2" href="<?= url('classement') ?>"><?= icon('trophy') ?> Voir le classement</a>
+  </div>
+</div>
+
+<div class="section-title"><?= icon('target') ?> Statistiques générales</div>
 <div class="stats-grid">
   <div class="stat-box"><b><?= (int)($global['played'] ?? 0) ?></b><span>Parties jouées</span></div>
   <div class="stat-box"><b class="green"><?= (int)($global['wins'] ?? 0) ?></b><span>Victoires</span></div>
