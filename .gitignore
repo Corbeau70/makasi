@@ -4,3 +4,4 @@ storage/cache/*
 websocket/node_modules/
 public/uploads/avatars/*
 !*.gitkeep
+storage/installed.lock
