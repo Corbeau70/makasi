@@ -3,30 +3,38 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-class View
+final class View
 {
-    public static function render(string $view, array $data = [], ?string $layout = 'main'): string
+    public static function render(string $name, array $data = [], ?string $layout = 'app', int $status = 200): Response
     {
-        $viewFile = dirname(__DIR__, 2).'/views/'.$view.'.php';
-        if (!is_file($viewFile)) {
-            throw new \RuntimeException("Vue introuvable : $view");
+        $content = self::capture(ROOT . '/resources/views/' . $name . '.php', $data);
+        if ($layout !== null) {
+            $content = self::capture(ROOT . '/resources/views/layouts/' . $layout . '.php', $data + ['content' => $content]);
         }
-        extract($data, EXTR_SKIP);
-        ob_start();
-        require $viewFile;
-        $content = ob_get_clean();
-
-        if ($layout === null) {
-            return $content;
-        }
-        ob_start();
-        require dirname(__DIR__, 2).'/views/layouts/'.$layout.'.php';
-        return (string)ob_get_clean();
+        return Response::html($content, $status);
     }
 
-    public static function show(string $view, array $data = [], ?string $layout = 'main'): never
+    /** Choisit la mise en page selon que le visiteur est connecté ou non. */
+    public static function page(string $name, array $data = [], int $status = 200): Response
     {
-        header('Content-Type: text/html; charset=utf-8');
-        exit(self::render($view, $data, $layout));
+        return self::render($name, $data, Auth::user() ? 'app' : 'public', $status);
+    }
+
+    public static function partial(string $name, array $data = []): string
+    {
+        return self::capture(ROOT . '/resources/views/partials/' . $name . '.php', $data);
+    }
+
+    private static function capture(string $__file, array $__data): string
+    {
+        extract($__data, EXTR_SKIP);
+        ob_start();
+        try {
+            include $__file;
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            throw $e;
+        }
+        return (string) ob_get_clean();
     }
 }

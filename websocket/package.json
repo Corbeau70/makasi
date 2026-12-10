@@ -1,0 +1,9 @@
+{
+  "name": "duelo-websocket",
+  "version": "1.0.0",
+  "description": "Service temps réel Socket.IO de la plateforme Duelo",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "socket.io": "^4.7.5" }
+}

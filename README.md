@@ -1,140 +1,93 @@
-# MAKASI — Plateforme de jeux de société en ligne & défis compétitifs
+# Duelo — plateforme de jeux de société en ligne et de défis compétitifs
 
-Plateforme web complète (PHP 8 / MySQL) de jeux de société compétitifs avec monnaie virtuelle
-(**Coins**), files d'attente classées F → S, classements de saison, boutique de recharges,
-messagerie et invitations entre amis.
+Implémentation des cahiers des charges **fonctionnel** et **technique** (v1.0) : PHP 8 (MVC) + MySQL + service temps réel Node.js/Socket.IO, interface responsive.
+Premier jeu intégré : **Puissance 4**.
 
-Conforme au cahier des charges fonctionnel et technique :
+---
 
-| Règle | Implémentation |
+## 1. Installation avec WampServer (5 minutes)
+
+**Prérequis** : WampServer (PHP ≥ 8.1 avec `pdo_mysql`, Apache avec `mod_rewrite` — activés par défaut). Node.js est *optionnel*.
+
+1. Copiez le dossier `plateforme` dans `C:\wamp64\www\` → `C:\wamp64\www\plateforme`.
+2. Démarrez WampServer (icône **verte**).
+3. Ouvrez **http://localhost/plateforme/install.php** et cliquez sur **Installer**
+   (crée la base `duelo`, les 22 tables, Puissance 4 et ses 7 files F→S, la première saison, et 2 comptes de démonstration).
+4. Ouvrez **http://localhost/plateforme/**
+
+Comptes de démonstration (créés si la case est cochée) : `joueur1@duelo.test` et `joueur2@duelo.test` — mot de passe `Demo@1234` — 200 000 Coins, niveau 30.
+**Pour tester un duel : ouvrez deux navigateurs différents (ou une fenêtre privée), connectez chaque joueur, rejoignez la même file.**
+
+> Les paramètres de base de données se trouvent dans `.env` (par défaut : `root`, mot de passe vide, comme WampServer).
+> Autre option : importer `database/migrations/001_schema.sql` puis `database/seeders/001_base.sql` dans phpMyAdmin.
+> Un virtual host pointant sur `public/` fonctionne aussi (le chemin de base est détecté automatiquement).
+
+### Temps réel (optionnel mais recommandé)
+Le site fonctionne **sans Node.js** : les événements (partie trouvée, coups, revanche, messages, invitations) passent alors par un polling de 1–2 s.
+Avec Node.js (≥ 18) installé, double-cliquez sur `websocket\start-websocket.bat` (ou `cd websocket && npm install && node server.js`) : Socket.IO prend le relais automatiquement.
+Le service Node ne gère **jamais** de données financières ; il pousse seulement les événements émis par PHP et déclenche toutes les 5 s le « tick » des minuteurs.
+
+### Tâche planifiée (facultative)
+`cron/tick.php` applique minuteurs, files expirées, revanches et bascule de saison même si personne n'est connecté
+(`php.exe C:\wamp64\www\plateforme\cron\tick.php`, toutes les minutes via le Planificateur de tâches Windows).
+
+### En cas de problème
+- Page blanche ou erreur 500 : consultez `storage/logs/php-error.log` (et passez `APP_DEBUG=true` dans `.env`).
+- URL non reconnues : vérifiez que le module Apache `rewrite_module` est coché dans WampServer.
+- « Base de données non installée » : relancez `install.php`.
+- E-mails : en mode simulation (`MAIL_SIMULATION=true`), ils sont écrits dans `storage/logs/mail.log` et le lien de vérification est affiché sur le tableau de bord.
+
+---
+
+## 2. Ce qui est implémenté
+
+| Module du CDC | Réalisation |
 |---|---|
-| Taux de conversion **1 FCFA = 17 Coins** (RG-004) | `config/config.php` → `coins_per_xaf = 17` |
-| 7 files d'attente F→S (0/1530, 3/2975, 13/5950, 28/11900, 48/23800, 72/44200, 100/85000) | seed `install.php` + table `queues` |
-| XP : victoire 5 / nul 3 / défaite 1 (RG-013/014/015) | `app/Services/RewardService.php` |
-| Formule de niveau f(n) = 2 + 75×(n/85)^1.1 (PA-004) | `app/Services/ExperienceService.php` |
-| Vainqueur rafle le pot, nul = remboursement, forfait = adversaire gagne (RG-011/012) | `RewardService::settle()` |
-| Portefeuille disponible / réservé / engagé, historique référencé (RG-009/010/021) | `app/Services/WalletService.php` |
-| Rematch : fenêtre serveur de **6 secondes** (RG-019) | `MatchController` + `rematches` |
-| Saisons de 25 jours, classement victoires puis winrate (RG-017/018) | `app/Services/RankingService.php` |
-| 1 seule partie/file par joueur, comptes suspendus bloqués (RG-007/008) | `MatchmakingService` |
-| Validation autoritaire côté serveur (anti-triche) | moteur `games/puissance4/GameEngine.php` |
-| Aucune commission sur les récompenses (PA-010) | `RewardService::settle()` |
-| Invitations au même tarif que les files (PA-005) | `SocialController::acceptInvitation()` |
-| Premier jeu : **Puissance 4**, autres jeux « bientôt » (PA-009) | `games/puissance4/` + catalogue |
+| Authentification & comptes | Inscription (pseudo/e-mail uniques, mot de passe fort, CGU, vérification d'e-mail simulée), connexion Argon2id/bcrypt, sessions HttpOnly + CSRF, limitation de tentatives, changement de pseudo (1 fois / 30 j), photo de profil, mot de passe, suppression (anonymisation) |
+| Accueil | Barre supérieure (photo, pseudo, niveau, barre XP, Coins, notifications), carrousel, catalogue par catégories, recherche instantanée par nom + filtres |
+| Présentation des jeux | Page par jeu : règles, durée, nombre de joueurs, files (verrouillées visibles avec le niveau requis) |
+| Files & matchmaking | Conditions d'accès (§4.4.3), **Coins réservés** (jamais débités tant qu'aucune partie n'existe), écran d'attente (jeu, file, montant, chrono, annulation), appariement **atomique** (verrou MySQL par file, transactions, contrainte d'unicité d'inscription active) |
+| Portefeuille | Coins disponibles / réservés / engagés, historique complet, références uniques anti-doublon, aucune modification de solde sans trace |
+| Boutique | Conversion `1 FCFA = 17 Coins` (configurable), commande → **confirmation signée du prestataire vérifiée côté serveur** → crédit idempotent. **Paiement simulé : réussite systématique** |
+| Progression | Barème 1/3/5 XP, `f(n) = 2 + 75·(n/85)^1,1` (service dédié), déblocage automatique des files, XP attribués une seule fois par partie |
+| Espace de jeu | Pré-session animée, plateau synchronisé, chronomètre de tour **côté serveur** (30 s), déconnexion/reconnexion (30 s puis forfait), abandon, écran de fin (résultat, gain, XP, solde, stats) |
+| Résultats & récompenses | Victoire = totalité des engagements, nul = remboursement, forfait = victoire de l'adversaire ; règlement atomique et idempotent (Coins + XP + stats + stats saisonnières) |
+| Revanche | 6 s pour la demander (contrôlé serveur), popup chez l'adversaire, soldes et disponibilité revérifiés, demande expirée jamais acceptable |
+| Profil & statistiques | Générales, par jeu, taux de victoire, historique paginé, profils publics |
+| Social | Recherche, demandes d'ami, statuts (en ligne / en attente / en partie / hors ligne), messagerie temps réel réservée aux amis, invitations à jouer |
+| Classement & saisons | Saisons de 25 jours automatiques et idempotentes, victoires → taux → parties, archivage des rangs finaux, consultation des saisons passées |
+
+L'**administration** n'est pas incluse : le CDC technique (§1.3) prévoit un site distinct avec son propre cahier des charges. Les services centraux (`app/Services`) sont réutilisables par ses futures API.
+
+### Décisions sur les points à arbitrer (§9 du CDC fonctionnel)
+PA-001 reconnexion 30 s · PA-002 pas de limite d'attente (mais une inscription dont l'onglet est fermé expire après 45 s sans signe de vie, et ses Coins sont libérés — sinon un joueur « fantôme » pourrait être apparié) · PA-003 départage par taux de victoire puis parties · PA-004 formule de niveau telle que spécifiée · PA-005 invitations avec les mêmes engagements · PA-006 solde visible pendant la partie · PA-007 saisons automatiques de 25 jours · PA-008 aucune annulation après création de la partie · PA-009 Puissance 4 · PA-010 aucune commission.
+Précisions retenues : la revanche se demande dans les 6 s après la fin ; l'adversaire dispose ensuite de 6 s pour répondre. Un chronomètre de tour expiré fait perdre la partie (règle de jeu configurable dans `games/puissance4/config.php`).
+
+### Contraintes juridiques (CDC §15)
+Les interrupteurs `PAYMENTS_ENABLED` et `PAID_MATCHES_ENABLED` du fichier `.env` désactivent les achats et les parties avec engagement. Le mode de paiement simulé est signalé dans l'interface. **Le modèle économique doit être validé juridiquement au Gabon avant toute activation réelle.**
 
 ---
 
-## Installation sur WampServer (local)
-
-### 1. Prérequis
-- **WampServer** (PHP ≥ 8.1 et MySQL 8 / MariaDB 10.6+ recommandés) démarré (icône verte).
-- Aucune dépendance Composer ni Node.js : tout est inclus.
-
-### 2. Copier les fichiers
-Copiez le dossier **`makasi`** dans le répertoire web de WAMP :
+## 3. Architecture
 
 ```
-C:\wamp64\www\makasi
+plateforme/
+├── app/                 MVC : Controllers, Models, Services (logique métier), Middleware, Core
+│   └── Services/        WalletService, PaymentService, MatchmakingService, GameService,
+│                        RewardService, ExperienceService, RevancheService, RankingService, SocialService…
+├── games/puissance4/    Module de jeu indépendant : config.php, GameEngine.php, rules.php
+├── resources/views/     Vues PHP (layouts, partials, pages)
+├── public/              Point d'entrée (index.php), install.php, assets (css, js), uploads
+├── routes/              web.php (pages) et api.php (API REST /api/v1)
+├── database/            Migration SQL et seeders
+├── websocket/           Service Node.js + Socket.IO (facultatif)
+├── cron/tick.php        Tâche planifiée
+└── config/, storage/, .env
 ```
 
-### 3. Configurer la base (si besoin)
-Par défaut WAMP utilise **root sans mot de passe** — aucune modification nécessaire.
-Sinon, éditez `config/config.php` :
+- **Contrat d'un jeu** (`App\Core\GameEngineInterface`) : `initialize`, `validateAction`, `applyAction`, `getState`, `checkResult`, `getResult`. Pour ajouter un jeu : copier `games/puissance4/`, l'enregistrer dans la table `games` + ses files, ajouter son interface JS (voir `games/puissance4/README.md`).
+- **Sécurité** : requêtes préparées, validation serveur, CSRF sur toutes les écritures API, mots de passe hashés, uploads contrôlés (type réel, taille, nom aléatoire, exécution interdite), débits/crédits uniquement par les services (références uniques, transactions, verrous de lignes), le client n'envoie que le numéro de colonne : tour, règles, minuteur et résultat sont décidés par le serveur.
+- **Écarts assumés avec le CDC technique** : le modèle `Match` s'appelle `GameMatch` (`match` est un mot réservé en PHP 8) ; l'envoi d'avatar utilise `POST /users/me/avatar` (PHP n'analyse pas le multipart en `PUT`) ; les événements `game:action*` transitent par l'API REST (validation serveur) et non par le socket ; réinitialisation du mot de passe par e-mail hors périmètre, comme prévu.
 
-```php
-'db' => [
-    'host' => '127.0.0.1',
-    'port' => '3306',
-    'name' => 'makasi_db',
-    'user' => 'root',
-    'password' => '',
-],
-```
-
-### 4. Lancer l'installateur
-Ouvrez **http://localhost/makasi/install.php** et cliquez sur **« Installer maintenant »**.
-Cela crée la base `makasi_db`, les 19 tables, les 4 jeux, les 7 files d'attente,
-2 saisons et les comptes de démonstration. Le verrou `storage/installed.lock` est
-créé automatiquement (l'installateur se désactive ensuite).
-
-> Si les URLs du type `http://localhost/makasi/accueil` renvoient 404 (mod_rewrite
-> désactivé), activez `rewrite_module` dans WAMP, ou passez `'rewrite' => false`
-> dans `config/config.php` (les liens utilisent alors `index.php?r=...`).
-
-### 5. Jouer
-- **http://localhost/makasi/** → page d'accueil.
-
-**Comptes de démonstration** (mot de passe : `demo1234`) :
-
-| Compte | Email | Coins |
-|---|---|---|
-| Axel_241 | `axel@demo.ga` | 45 000 |
-| Pamela_241 | `pamela@demo.ga` | 61 200 |
-
-Deux navigateurs (ou une fenêtre privée) permettent de tester le duel en direct.
-
-### Adversaire simulé « Zéphyr »
-Pour tester seul : si aucune opposition humaine n'est trouvée après **10 secondes**
-de recherche, le bot **Zéphyr** vous affronte automatiquement puis accepte le
-rematch. Désactivable via `'bot_enabled' => false` dans `config/config.php`
-(section `gameplay`).
-
----
-
-## Simulation de paiements (boutique)
-
-> ⚠️ **Les paiements sont entièrement simulés** — aucun argent réel n'est débité,
-> conformément à la demande (voir aussi la section 15 du cahier des charges).
-
-Parcours : Boutique → choisir un montant (500 à 50 000 FCFA) → opérateur
-(Airtel Money / Moov Money) → commande créée en `pending` → après **4 secondes** la
-transaction passe automatiquement en `confirmed` et les Coins sont crédités
-(1 FCFA = 17 Coins), avec un écran de succès animé. Le crédit est **idempotent**
-(impossible de créditer deux fois le même paiement).
-
-Pour brancher un vrai agrégateur plus tard : `app/Services/PaymentService.php`
-(`simulation_confirm_seconds` dans `config/config.php`).
-
----
-
-## Architecture
-
-```
-makasi/
-├── index.php              # Front controller MVC (routes /api/v1/* + pages)
-├── install.php            # Installateur web (schéma + seed)
-├── .htaccess              # Réécriture vers index.php
-├── config/config.php      # Configuration (DB, économie, gameplay, paiements)
-├── app/
-│   ├── Core/              # Router, Database (PDO), Auth, View, helpers
-│   ├── Controllers/       # Home, Auth, Game, Match, Shop, Wallet, Social…
-│   └── Services/          # WalletService, MatchmakingService, RewardService,
-│                          # ExperienceService, PaymentService, RankingService…
-├── games/puissance4/      # Module de jeu (moteur + config) — extensible
-├── database/schema.sql    # 19 tables InnoDB
-├── views/                 # Vues PHP (design sombre violet glassmorphism)
-├── assets/                # CSS/JS (polling temps réel ~1,5 s) + images
-└── storage/               # Cache, logs, verrou d'installation (non versionné)
-```
-
-**Temps réel** : le cahier des charges technique prévoit Node.js/Socket.IO ; pour une
-installation WAMP simple, cette version utilise du **polling HTTP** (~1,5 s en partie,
-15 s pour la barre supérieure, 3,5 s pour le fil social) — aucun démon à lancer, tout
-passe par Apache/PHP. La couche est isolée dans `assets/js/game.js` : le passage à
-WebSocket n'exige que ce fichier et un serveur de sockets.
-
-**Jeux modulaires** : chaque jeu vit dans `games/<slug>/` avec un moteur
-(`initialize / validateAction / applyAction / getState / checkResult`) appelé par le
-contrôleur — le Puissance 4 sert de référence pour ajouter Dames, Yam's, Bataille…
-
-## Sécurité
-- Mots de passe hachés (`password_hash`), sessions PHP, jetons **CSRF** sur toutes
-  les requêtes mutantes.
-- Requêtes préparées PDO partout ; transactions + `SELECT … FOR UPDATE` sur les
-  opérations monétaires.
-- Validation serveur de chaque coup (aucune confiance dans le client).
-
----
-
-© MAKASI — projet de démonstration. La monnaie « Coins » est virtuelle, sans valeur
-monétaire réelle ; les paiements sont simulés.
+## 4. Conception visuelle
+Identité « arène nocturne » : encre profonde, **jade** (jeu et progression), **or** (Coins) et **azur** (social) — un clin d'œil aux couleurs du drapeau gabonais, repris dans le filet tricolore. Plateau tactile en relief, rangs F→S en hexagones colorés, typographies *Chakra Petch* (titres, chiffres) et *Inter* (texte) chargées depuis Google Fonts avec polices de secours système. Responsive (barre latérale → navigation basse sur mobile), contrastes AA, navigation clavier (flèches / touches 1-7 sur le plateau), `prefers-reduced-motion` respecté.

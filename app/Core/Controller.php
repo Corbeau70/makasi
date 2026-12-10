@@ -3,39 +3,24 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-class Controller
+abstract class Controller
 {
-    /** Restreint la page (ou l'API) aux joueurs connectés. */
-    protected function requireAuth(bool $api = false): array
+    protected function ok(mixed $data = [], int $status = 200): Response
     {
-        $user = Auth::user();
-        if (!$user) {
-            if ($api || str_starts_with(Router::currentPath(), 'api/')) {
-                json_response(['ok' => false, 'error' => 'Authentification requise'], 401);
-            }
-            flash('info', 'Connectez-vous pour accéder à cette page.');
-            header('Location: '.url('connexion'));
-            exit;
-        }
-        if ($user['status'] !== 'active') {
-            if ($api || str_starts_with(Router::currentPath(), 'api/')) {
-                json_response(['ok' => false, 'error' => 'Compte suspendu'], 403);
-            }
-            View::show('errors/suspended');
-        }
-        return $user;
+        return Response::json($data, $status);
     }
 
-    protected function guestOnly(): void
+    protected function uid(): int
     {
-        if (Auth::check()) {
-            header('Location: '.url('accueil'));
-            exit;
+        $id = Auth::id();
+        if (!$id) {
+            throw new HttpException(401, 'Authentification nécessaire.', 'unauthenticated');
         }
+        return $id;
     }
 
-    protected function view(string $view, array $data = [], ?string $layout = 'main'): never
+    protected function page(Request $req): int
     {
-        View::show($view, $data, $layout);
+        return max(1, (int) $req->input('page', 1));
     }
 }

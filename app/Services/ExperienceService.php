@@ -3,61 +3,81 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Database;
+use App\Core\{Config, Database, Util};
 
 /**
- * Progression et expérience (RG-002, RG-013 → RG-016).
- * Formule configurable : f(n) = 2 + 75 × (n / 85)^1.1
- * f(n) = XP nécessaires pour passer du niveau n au niveau n+1.
+ * Progression : XP et niveaux.
+ * f(n) = base + scale × (n / divisor)^exponent  = XP nécessaires pour passer du niveau n au niveau n+1.
+ * La formule vit uniquement ici pour pouvoir être modifiée sans toucher au reste (PA-004).
  */
-class ExperienceService
+final class ExperienceService
 {
-    public static function xpForNext(int $level): int
+    private const MAX_LEVEL = 1000;
+
+    public static function xpForNextLevel(int $level): int
     {
-        return (int)max(1, round(2 + 75 * pow($level / 85, 1.1)));
+        $c = Config::get('app.xp_curve');
+        return (int) round($c['base'] + $c['scale'] * (($level / $c['divisor']) ** $c['exponent']));
     }
 
-    public static function levelFor(int $totalXp): int
+    /** XP cumulés nécessaires pour ATTEINDRE un niveau donné. */
+    public static function totalXpForLevel(int $level): int
+    {
+        $sum = 0;
+        for ($n = 0; $n < $level; $n++) {
+            $sum += self::xpForNextLevel($n);
+        }
+        return $sum;
+    }
+
+    public static function levelFromXp(int $totalXp): int
     {
         $level = 0;
-        $remaining = $totalXp;
-        while ($level < 300 && $remaining >= self::xpForNext($level)) {
-            $remaining -= self::xpForNext($level);
+        $left = $totalXp;
+        while ($level < self::MAX_LEVEL) {
+            $need = self::xpForNextLevel($level);
+            if ($left < $need) {
+                break;
+            }
+            $left -= $need;
             $level++;
         }
         return $level;
     }
 
-    /** Progression relative dans le niveau courant : [xpDansNiveau, xpRequis, pourcentage]. */
+    /** Détail de progression pour les barres XP. */
     public static function progress(int $totalXp): array
     {
-        $level = self::levelFor($totalXp);
-        $need = self::xpForNext($level);
-        $spent = 0;
-        for ($i = 0; $i < $level; $i++) $spent += self::xpForNext($i);
-        $inLevel = $totalXp - $spent;
-        return [$inLevel, $need, min(100, (int)round($inLevel / $need * 100))];
+        $level = self::levelFromXp($totalXp);
+        $into = $totalXp - self::totalXpForLevel($level);
+        $need = self::xpForNextLevel($level);
+        return [
+            'level'        => $level,
+            'total_xp'     => $totalXp,
+            'xp_into_level' => $into,
+            'xp_needed'    => $need,
+            'percent'      => $need > 0 ? (int) min(100, floor($into / $need * 100)) : 100,
+        ];
     }
 
-    /**
-     * Attribue des XP à un joueur et retourne [nouveauNiveau, ancienNiveau].
-     * Les XP ne sont attribués qu'une fois par partie (garanti par le statut match_players).
-     */
-    public static function award(int $userId, int $xp): array
+    /** Attribue les XP d'un résultat ('win' | 'draw' | 'loss'). Appelé une seule fois par partie (RewardService). */
+    public static function award(int $userId, string $result): array
     {
+        $xp = (int) Config::get('app.xp.' . ($result === 'win' ? 'win' : ($result === 'draw' ? 'draw' : 'loss')));
         return Database::transaction(function () use ($userId, $xp) {
-            $row = Database::one('SELECT * FROM player_progress WHERE user_id = ? FOR UPDATE', [$userId]);
-            if (!$row) {
-                Database::insert('player_progress', ['user_id' => $userId]);
-                $row = ['total_xp' => 0, 'current_level' => 0];
+            $p = Database::one('SELECT * FROM player_progress WHERE user_id = ? FOR UPDATE', [$userId]);
+            $before = (int) $p['current_level'];
+            $total = (int) $p['total_xp'] + $xp;
+            $after = self::levelFromXp($total);
+            Database::run(
+                'UPDATE player_progress SET total_xp = ?, current_level = ?, updated_at = ? WHERE user_id = ?',
+                [$total, $after, Util::now(), $userId]
+            );
+            if ($after > $before) {
+                NotificationService::create($userId, 'level_up', 'Niveau ' . $after . ' atteint !', 'Continuez pour débloquer de nouvelles files.', url('/'));
+                EventService::emit($userId, 'level:up', ['level' => $after]);
             }
-            $oldLevel = (int)$row['current_level'];
-            $totalXp = (int)$row['total_xp'] + $xp;
-            $newLevel = self::levelFor($totalXp);
-            Database::update('player_progress',
-                ['total_xp' => $totalXp, 'current_level' => $newLevel],
-                'user_id = ?', [$userId]);
-            return [$newLevel, $oldLevel];
+            return ['xp' => $xp, 'level_before' => $before, 'level_after' => $after];
         });
     }
 }

@@ -3,48 +3,40 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Core\Controller;
-use App\Core\Database;
+use App\Core\{Controller, HttpException, Request, Response};
 use App\Services\RankingService;
 
-class RankingController extends Controller
+final class RankingController extends Controller
 {
-    public function index(): void
+    private function board(array $season, ?int $me): array
     {
-        $user = $this->requireAuth();
-        $seasons = RankingService::seasons();
-        $current = $seasons[0] ?? null;
-        $standings = $current ? RankingService::standings((int)$current['id']) : [];
-
-        $myRank = null;
-        if ($current) {
-            foreach ($standings as $i => $s) {
-                if ((int)$s['user_id'] === (int)$user['id']) {
-                    $myRank = $i + 1;
-                    break;
-                }
-            }
-        }
-
-        $archived = array_slice($seasons, 1);
-        $archives = [];
-        foreach ($archived as $s) {
-            $rows = RankingService::standings((int)$s['id'], 10);
-            $mine = Database::one(
-                'SELECT * FROM season_player_stats WHERE season_id = ? AND user_id = ?',
-                [$s['id'], $user['id']]);
-            $archives[] = ['season' => $s, 'top' => array_slice($rows, 0, 3), 'mine' => $mine];
-        }
-
-        $this->view('ranking/index', compact('user', 'current', 'standings', 'myRank', 'archives'));
+        return [
+            'season' => ['id' => (int) $season['id'], 'name' => $season['name'], 'status' => $season['status'],
+                'starts_at' => $season['starts_at'], 'ends_at' => $season['ends_at']],
+            'rows' => RankingService::leaderboard((int) $season['id'], 100),
+            'me' => $me ? RankingService::position((int) $season['id'], $me) : null,
+        ];
     }
 
-    public function currentApi(): void
+    public function current(Request $req, array $p): Response
     {
-        $this->requireAuth(true);
-        $season = RankingService::currentSeason();
-        if (!$season) json_response(['ok' => true, 'season' => null, 'standings' => []]);
-        json_response(['ok' => true, 'season' => $season,
-            'standings' => RankingService::standings((int)$season['id'])]);
+        return $this->ok($this->board(RankingService::current(), $this->uid()));
+    }
+
+    public function seasons(Request $req, array $p): Response
+    {
+        RankingService::ensureActive();
+        return $this->ok(RankingService::seasons());
+    }
+
+    public function season(Request $req, array $p): Response
+    {
+        $s = RankingService::season((int) $p['id']) ?? throw new HttpException(404, 'Saison introuvable.', 'not_found');
+        return $this->ok($this->board($s, $this->uid()));
+    }
+
+    public function me(Request $req, array $p): Response
+    {
+        return $this->ok(RankingService::position((int) $p['id'], $this->uid()));
     }
 }

@@ -3,22 +3,36 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Core\Controller;
+use App\Core\{Controller, HttpException, Request, Response, Util};
+use App\Models\Transaction;
 use App\Services\WalletService;
 
-class WalletController extends Controller
+final class WalletController extends Controller
 {
-    public function index(): void
+    private function fmt(array $t): array
     {
-        $user = $this->requireAuth();
-        $wallet = WalletService::get((int)$user['id']);
-        $transactions = WalletService::transactions((int)$user['id'], 50);
-        $this->view('wallet/index', compact('user', 'wallet', 'transactions'));
+        return [
+            'id' => (int) $t['id'], 'type' => $t['type'], 'label' => tx_label($t['type']), 'sign' => tx_sign($t['type']),
+            'amount' => (int) $t['amount'], 'status' => $t['status'], 'reference' => $t['reference'],
+            'match_id' => $t['match_id'] ? (int) $t['match_id'] : null, 'created_at_ms' => Util::ms($t['created_at']),
+        ];
     }
 
-    public function transactions(): void
+    public function show(Request $req, array $p): Response
     {
-        $user = $this->requireAuth(true);
-        json_response(['ok' => true, 'transactions' => WalletService::transactions((int)$user['id'], 50)]);
+        return $this->ok(WalletService::summary($this->uid()));
+    }
+
+    public function transactions(Request $req, array $p): Response
+    {
+        $r = WalletService::transactions($this->uid(), $this->page($req), 15, $req->input('type') ?: null);
+        $r['rows'] = array_map([$this, 'fmt'], $r['rows']);
+        return $this->ok($r);
+    }
+
+    public function transaction(Request $req, array $p): Response
+    {
+        $t = Transaction::findForUser((int) $p['id'], $this->uid()) ?? throw new HttpException(404, 'Opération introuvable.', 'not_found');
+        return $this->ok($this->fmt($t));
     }
 }

@@ -3,33 +3,41 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Core\Database;
+use App\Core\{Database, Util};
 
-class NotificationService
+final class NotificationService
 {
-    public static function push(int $userId, string $type, string $title, ?string $body = null, ?string $link = null): void
+    public static function create(int $userId, string $type, string $title, string $body = '', ?string $link = null): void
     {
-        Database::insert('notifications', [
-            'user_id' => $userId, 'type' => $type,
-            'title' => mb_substr($title, 0, 150), 'body' => $body, 'link' => $link,
-        ]);
+        Database::run(
+            'INSERT INTO notifications (user_id, type, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$userId, $type, mb_substr($title, 0, 150), mb_substr($body, 0, 500), $link, Util::now()]
+        );
+        EventService::emit($userId, 'notification:new', ['type' => $type, 'title' => $title, 'body' => $body, 'link' => $link]);
     }
 
-    public static function latest(int $userId, int $limit = 15): array
+    public static function unread(int $userId): int
     {
-        return Database::all(
-            'SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ?',
-            [$userId, $limit]);
+        return (int) Database::val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL', [$userId]);
     }
 
-    public static function unreadCount(int $userId): int
+    public static function list(int $userId, int $limit = 20): array
     {
-        return (int)Database::value(
-            'SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0', [$userId]);
+        $rows = Database::all(
+            'SELECT id, type, title, body, link, read_at, created_at FROM notifications
+             WHERE user_id = ? ORDER BY id DESC LIMIT ' . (int) $limit,
+            [$userId]
+        );
+        foreach ($rows as &$r) {
+            $r['created_at_ms'] = Util::ms($r['created_at']);
+            $r['unread'] = $r['read_at'] === null;
+            unset($r['read_at'], $r['created_at']);
+        }
+        return $rows;
     }
 
     public static function markAllRead(int $userId): void
     {
-        Database::update('notifications', ['is_read' => 1], 'user_id = ?', [$userId]);
+        Database::run('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [Util::now(), $userId]);
     }
 }

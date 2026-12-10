@@ -1,14 +1,11 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Configuration du module Puissance 4.
- */
+// Paramètres du module Puissance 4 (durées configurables par jeu — CDC fonctionnel §4.8.3)
 return [
-    'name'           => 'Puissance 4',
-    'columns'        => 7,
-    'rows'           => 6,
-    'align'          => 4,
-    'turn_seconds'   => 60,
-    'timeouts_forfeit' => 3,
+    'engine'       => \Games\Puissance4\GameEngine::class,
+    'rows'         => 6,
+    'cols'         => 7,
+    'turn_seconds' => 30,          // chronomètre de tour
+    'on_timeout'   => 'forfeit',   // forfait si le chronomètre expire (règle du jeu)
 ];

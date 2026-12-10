@@ -3,56 +3,42 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
-use App\Core\Controller;
+use App\Core\{Controller, Request, Response};
 use App\Services\PaymentService;
 
-class ShopController extends Controller
+final class ShopController extends Controller
 {
-    public function index(): void
+    public function quote(Request $req, array $p): Response
     {
-        $user = $this->requireAuth();
-        $orders = PaymentService::history((int)$user['id']);
-        $providers = config('payments.providers');
-        $rate = (int)config('economy.coins_per_xaf');
-        $this->view('shop/index', compact('user', 'orders', 'providers', 'rate'));
+        return $this->ok(PaymentService::quote((int) $req->input('amount_xaf', 0)));
     }
 
-    public function quote(): void
+    public function createOrder(Request $req, array $p): Response
     {
-        $this->requireAuth(true);
-        $amount = (int)(json_input()['amount_xaf'] ?? 0);
-        $error = PaymentService::validateAmount($amount);
-        if ($error) json_response(['ok' => false, 'error' => $error], 422);
-        json_response(['ok' => true] + PaymentService::quote($amount));
+        $order = PaymentService::createOrder($this->uid(), (int) $req->input('amount_xaf', 0), (string) $req->input('method', ''));
+        return $this->ok($order, 201);
     }
 
-    public function createOrder(): void
+    public function orders(Request $req, array $p): Response
     {
-        $user = $this->requireAuth(true);
-        $input = json_input();
-        $amount = (int)($input['amount_xaf'] ?? 0);
-        $provider = (string)($input['provider'] ?? '');
-        $error = PaymentService::validateAmount($amount);
-        if ($error) json_response(['ok' => false, 'error' => $error], 422);
-        $result = PaymentService::createOrder((int)$user['id'], $amount, $provider);
-        if (isset($result['error'])) json_response(['ok' => false, 'error' => $result['error']], 422);
-        json_response(['ok' => true] + $result);
+        return $this->ok(PaymentService::orders($this->uid(), $this->page($req)));
     }
 
-    public function paymentStatus(string $id): void
+    public function order(Request $req, array $p): Response
     {
-        $user = $this->requireAuth(true);
-        PaymentService::processPending((int)$user['id']);
-        $payment = \App\Core\Database::one(
-            'SELECT id, status, amount_xaf, coins_amount, provider, confirmed_at
-             FROM payments WHERE id = ? AND user_id = ?', [$id, $user['id']]);
-        if (!$payment) json_response(['ok' => false, 'error' => 'Transaction introuvable'], 404);
-        json_response(['ok' => true] + $payment);
+        return $this->ok(PaymentService::find((int) $p['id'], $this->uid()));
     }
 
-    public function orders(): void
+    /** Simulation de réussite : le « prestataire » notifie le serveur par une confirmation signée. */
+    public function simulate(Request $req, array $p): Response
     {
-        $user = $this->requireAuth(true);
-        json_response(['ok' => true, 'orders' => PaymentService::history((int)$user['id'])]);
+        return $this->ok(PaymentService::simulate($this->uid(), (int) $p['id']));
+    }
+
+    /** Webhook serveur-à-serveur des prestataires (signature vérifiée, jamais le navigateur). */
+    public function webhook(Request $req, array $p): Response
+    {
+        $r = PaymentService::handleNotification($p['provider'], $req->rawBody(), (string) $req->header('X-Signature'));
+        return $this->ok(['status' => $r['status']]);
     }
 }
