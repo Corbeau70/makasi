@@ -15,7 +15,7 @@
         <span class="muted small">Niveau <b data-bind="level"><?= (int) $user['current_level'] ?></b></span></div>
     <?php endif; ?>
   </div>
-  <div class="game-hero-art"><?= game_art($game['slug']) ?></div>
+  <div class="game-hero-art"><?php if ($illustration = upload_image('games', $game['illustration'] ?? null)): ?><img class="hero-img" src="<?= e($illustration) ?>" alt="Illustration de <?= e($game['name']) ?>"><?php else: ?><?= game_art($game['slug']) ?><?php endif; ?></div>
 </section>
 
 <?php if (!$active): ?>

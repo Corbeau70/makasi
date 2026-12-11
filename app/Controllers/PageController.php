@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\{Auth, Config, Controller, Database, HttpException, Request, Response, Util, View};
-use App\Models\{Game, Queue};
+use App\Models\{Banner, Game, Queue};
 use App\Services\{AuthService, ExperienceService, PaymentService, RankingService, StatsService, WalletService};
 
 /** Pages HTML rendues côté serveur (les interactions passent ensuite par l'API JSON). */
@@ -42,11 +42,27 @@ final class PageController extends Controller
             $next['xp_missing'] = max(0, ExperienceService::totalXpForLevel((int) $next['min_level']) - $prog['total_xp']);
         }
         $daysLeft = max(0, (int) ceil((Util::ts($season['ends_at']) - time()) / 86400));
-        $slides = [
-            ['kicker' => 'Nouveau', 'title' => 'Puissance 4 est en ligne', 'text' => 'Alignez quatre jetons avant votre adversaire. Duels en temps réel, files par niveau.', 'cta' => 'Jouer maintenant', 'href' => url('jeux/puissance4'), 'tone' => 'jade', 'art' => 'puissance4'],
-            ['kicker' => $season['name'], 'title' => 'Grimpez au classement', 'text' => 'Plus que ' . $daysLeft . ' jour' . ($daysLeft > 1 ? 's' : '') . ' pour marquer un maximum de victoires.', 'cta' => 'Voir le classement', 'href' => url('classement'), 'tone' => 'gold', 'art' => 'trophy'],
-            ['kicker' => 'Boutique', 'title' => '1 FCFA = ' . Config::get('app.coin_rate') . ' Coins', 'text' => 'Rechargez en quelques secondes et rejoignez la file qui vous correspond.', 'cta' => 'Acheter des Coins', 'href' => url('boutique'), 'tone' => 'azure', 'art' => 'coin'],
-            ['kicker' => 'Bientôt', 'title' => 'Awalé, Dames, Yams, Belote', 'text' => "De nouveaux jeux arrivent sur la plateforme. Restez à l'affût.", 'cta' => 'Découvrir', 'href' => url('jeux/awale'), 'tone' => 'violet', 'art' => 'awale'],
+
+        // Diapositives issues de la table `banners` (actives uniquement, ordonnées par position).
+        // L'image est optionnelle : sans fichier, on retombe sur le fond dégradé + art vectoriel.
+        $slides = [];
+        foreach (Banner::active() as $b) {
+            $dest = trim((string) ($b['btn_direction'] ?? ''));
+            $slides[] = [
+                'kicker' => (string) ($b['pre_title'] ?? ''),
+                'title'  => (string) $b['title'],
+                'text'   => (string) ($b['text'] ?? ''),
+                'cta'    => trim((string) ($b['btn_msg'] ?? '')) !== '' ? (string) $b['btn_msg'] : 'Découvrir',
+                'href'   => $dest === '' ? url('/') : ($dest[0] === '/' ? $dest : url($dest)),
+                'tone'   => 'azure',
+                'art'    => 'coin',
+                'img'    => upload_image('banners', $b['image'] ?? null),
+            ];
+        }
+
+        // Bannière Saison (inchangée) — toujours en DERNIÈRE position du carousel.
+        $slides[] = [
+            'kicker' => $season['name'], 'title' => 'Grimpez au classement', 'text' => 'Plus que ' . $daysLeft . ' jour' . ($daysLeft > 1 ? 's' : '') . ' pour marquer un maximum de victoires.', 'cta' => 'Voir le classement', 'href' => url('classement'), 'tone' => 'gold', 'art' => 'trophy', 'img' => null,
         ];
         return View::render('home/index', [
             'title'    => 'Accueil',

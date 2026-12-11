@@ -110,6 +110,23 @@ function game_art(string $slug, string $class = ''): string
     return View::partial('game_art', ['slug' => $slug, 'class' => $class]);
 }
 
+/**
+ * URL d'une image d'upload (public/uploads/<dir>/<file>), ou null si absente.
+ * Retourne null si le nom est vide, non sûr (anti-traversée) ou si le fichier
+ * manque : la vue applique alors son affichage de secours (jamais d'image cassée).
+ */
+function upload_image(string $dir, ?string $file): ?string
+{
+    $file = trim((string) $file);
+    if ($file === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $file)
+        || !str_contains($file, '.') || str_ends_with($file, '.')) {
+        return null;
+    }
+    return is_file(ROOT . '/public/uploads/' . $dir . '/' . $file)
+        ? url('uploads/' . $dir . '/' . $file)
+        : null;
+}
+
 function json_attr(mixed $data): string
 {
     return e(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));

@@ -28,14 +28,14 @@ $maxed = !$next;
     <section class="carousel" id="carousel" aria-roledescription="carrousel" aria-label="À la une">
       <div class="slides">
         <?php foreach ($slides as $i => $s): ?>
-        <article class="slide tone-<?= e($s['tone']) ?> <?= $i === 0 ? 'is-active' : '' ?>" role="group" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($slides) ?>" <?= $i === 0 ? '' : 'aria-hidden="true"' ?>>
+        <article class="slide tone-<?= e($s['tone']) ?> <?= !empty($s['img']) ? 'has-img' : '' ?> <?= $i === 0 ? 'is-active' : '' ?>" role="group" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($slides) ?>" <?= $i === 0 ? '' : 'aria-hidden="true"' ?>>
           <div class="slide-copy">
             <span class="pill"><?= e($s['kicker']) ?></span>
             <h2><?= e($s['title']) ?></h2>
             <p><?= e($s['text']) ?></p>
             <a class="btn btn-light btn-sm" href="<?= e($s['href']) ?>" <?= $i === 0 ? '' : 'tabindex="-1"' ?>><?= e($s['cta']) ?> <?= icon('arrow-right') ?></a>
           </div>
-          <div class="slide-art"><?= game_art($s['art']) ?></div>
+          <div class="slide-art"><?php if (!empty($s['img'])): ?><img class="slide-img" src="<?= e($s['img']) ?>" alt="" loading="lazy"><?php else: ?><?= game_art($s['art']) ?><?php endif; ?></div>
         </article>
         <?php endforeach; ?>
       </div>
