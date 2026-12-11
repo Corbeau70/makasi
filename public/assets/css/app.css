@@ -308,6 +308,12 @@ dialog.dialog::backdrop{background:rgba(3,6,14,.72);backdrop-filter:blur(5px)}
 /* ---------- Page de jeu & files ---------- */
 .back-link{display:inline-flex;align-items:center;gap:4px;color:var(--tx-2);font-size:.9rem;margin-bottom:10px}
 .game-hero{display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center;padding:30px;border-radius:var(--r-l);background:radial-gradient(500px 300px at 100% 0,rgba(76,141,255,.22),transparent 60%),linear-gradient(160deg,var(--s1),var(--bg-2));border:1px solid var(--line-2)}
+/* Hero de page jeu avec image réelle en fond : dégradé bleu nuit gauche→droite (grand écran), texte superposé */
+.game-hero.has-img{grid-template-columns:minmax(0,1fr);position:relative;overflow:hidden;background:#0B1222}
+.game-hero.has-img::before{content:"";position:absolute;inset:0;background:var(--slide-img) center/cover no-repeat}
+.game-hero.has-img::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(8,16,40,.94) 0%,rgba(8,16,40,.66) 40%,rgba(8,16,40,.18) 72%,rgba(8,16,40,0) 100%)}
+.game-hero.has-img .game-hero-copy{position:relative;z-index:1;text-shadow:0 2px 10px rgba(0,0,0,.5)}
 .game-hero-copy{display:grid;gap:12px;justify-items:start}.game-hero-art{max-width:320px;justify-self:center;width:100%}.game-hero-art .art{filter:drop-shadow(0 24px 30px rgba(0,0,0,.5))}
 .facts{list-style:none;display:flex;gap:22px;flex-wrap:wrap;margin:6px 0 0;padding:0}.facts li{display:flex;gap:10px;align-items:center;color:var(--tx-2);font-size:.92rem}.facts .ic{color:var(--jade);width:22px;height:22px}.facts b{color:var(--tx)}
 .wallet-line{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:6px;background:rgba(255,203,61,.07);border:1px solid rgba(255,203,61,.28)}.wallet-line b{color:var(--gold);font-family:var(--f-d)}
@@ -493,6 +499,8 @@ fieldset.methods{border:0;margin:0;padding:0;display:grid;gap:10px}fieldset lege
   .hero{grid-template-columns:1fr;padding:34px 0 24px}.hero-visual{min-height:320px}.steps{grid-template-columns:repeat(2,1fr)}
   .auth{grid-template-columns:1fr}.auth-aside{display:none}.pub-nav{display:none}.pub-footer-in{grid-template-columns:1fr}
   .game-hero{grid-template-columns:1fr}.game-hero-art{max-width:240px;order:-1}
+  /* Mobile : le dégradé du hero passe en bas→haut */
+  .game-hero.has-img::after{background:linear-gradient(180deg,rgba(8,16,40,.2) 0%,rgba(8,16,40,.5) 50%,rgba(8,16,40,.95) 100%)}
   .shop,.settings{grid-template-columns:1fr}.queue-overlay.is-min{inset:auto 12px calc(84px + env(safe-area-inset-bottom)) auto}
   .social{grid-template-columns:1fr;height:calc(100vh - 230px)}.social.in-chat .friends-col{display:none}.social:not(.in-chat) .chat-col{display:none}.chat-back{display:inline-grid}
   .tiles{grid-template-columns:repeat(2,1fr)}

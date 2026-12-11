@@ -1,5 +1,10 @@
-<?php use App\Core\Auth; $user = Auth::user(); $active = $game['status'] === 'active'; ?>
-<section class="game-hero">
+<?php
+use App\Core\Auth;
+$user = Auth::user();
+$active = $game['status'] === 'active';
+$illustration = upload_image('games', $game['illustration'] ?? null); // null -> repli vectoriel
+?>
+<section class="game-hero<?= $illustration ? ' has-img' : '' ?>"<?= $illustration ? ' style="--slide-img:url(\'' . e($illustration) . '\')"' : '' ?>>
   <div class="game-hero-copy">
     <a class="back-link" href="<?= url('/') ?>#catalogue"><?= icon('chevron-left') ?> Catalogue</a>
     <span class="tag"><?= e($game['category']) ?></span>
@@ -15,7 +20,7 @@
         <span class="muted small">Niveau <b data-bind="level"><?= (int) $user['current_level'] ?></b></span></div>
     <?php endif; ?>
   </div>
-  <div class="game-hero-art"><?php if ($illustration = upload_image('games', $game['illustration'] ?? null)): ?><img class="hero-img" src="<?= e($illustration) ?>" alt="Illustration de <?= e($game['name']) ?>"><?php else: ?><?= game_art($game['slug']) ?><?php endif; ?></div>
+  <?php if (!$illustration): ?><div class="game-hero-art"><?= game_art($game['slug']) ?></div><?php endif; ?>
 </section>
 
 <?php if (!$active): ?>
