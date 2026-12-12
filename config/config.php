@@ -42,8 +42,9 @@ return [
         // 0 = désactivé (matchmaking uniquement entre vrais joueurs).
         'bot_enabled'       => true,
         'bot_after_seconds' => 10,
-        'turn_seconds'      => 60,        // chronomètre de tour Puissance 4
+        'turn_seconds'      => 60,        // chronomètre de tour Puissance 4 / Tik Tak Toe
         'turn_timeouts_forfeit' => 3,     // abandons consécutifs avant forfait
+        'shifumi_seconds'   => 15,        // délai de choix simultané Shi-Fu-Mi
     ],
 
     'payments' => [

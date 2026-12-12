@@ -51,6 +51,25 @@ class MatchController extends Controller
         return 0;
     }
 
+    /** Le moteur décide qui peut agir (tours alternés, phase simultanée, …). */
+    private function isMyTurn(array $state, int $mySeat, int $gameId): bool
+    {
+        $engine = MatchmakingService::engineForGame($gameId);
+        if ($engine && method_exists($engine, 'isPlayersTurn')) {
+            return (bool)$engine->isPlayersTurn($state, $mySeat);
+        }
+        if (($state['winner'] ?? null) !== null) return false;
+        return (int)($state['turn'] ?? 0) === $mySeat;
+    }
+
+    private function turnUserId(?object $engine, array $state, array $players): ?int
+    {
+        $seat = $engine && method_exists($engine, 'currentTurnSeat')
+            ? (int)$engine->currentTurnSeat($state)
+            : (int)($state['turn'] ?? 0);
+        return $seat > 0 ? ((int)($players[$seat - 1]['user_id'] ?? 0) ?: null) : null;
+    }
+
     public function state(string $id): void
     {
         $user = $this->requireAuth(true);
@@ -79,12 +98,10 @@ class MatchController extends Controller
                 }
                 if (($state['winner'] ?? null) === null && (int)$match['is_bot'] === 1) {
                     $botSeat = $mySeat === 1 ? 2 : 1;
-                    if ((int)$state['turn'] === $botSeat) {
-                        $move = $engine->botMove($state, $botSeat);
-                        if ($move) {
-                            $state = $engine->applyAction($state, $botSeat, $move);
-                            $changed = true;
-                        }
+                    $move = $engine->botMove($state, $botSeat);
+                    if ($move) {
+                        $state = $engine->applyAction($state, $botSeat, $move);
+                        $changed = true;
                     }
                 }
                 if (($state['winner'] ?? null) !== null) {
@@ -95,12 +112,13 @@ class MatchController extends Controller
                         : (int)($players[$winnerSeat - 1]['user_id'] ?? null);
                     RewardService::settle((int)$match['id'], $result, $winnerId);
                     $match = Database::one('SELECT * FROM matches WHERE id = ?', [$id]);
-                    $changed = false;
-                } elseif ($changed) {
+                    $changed = true;
+                }
+                if ($changed) {
                     Database::run(
                         'UPDATE match_states SET state_data = ?, current_turn_user_id = ?, version = version + 1 WHERE id = ?',
                         [json_encode($state, JSON_UNESCAPED_UNICODE),
-                         (int)($players[$state['turn'] - 1]['user_id'] ?? null),
+                         $this->turnUserId($engine, $state, $players),
                          $stateRow['id']]);
                 }
             }
@@ -118,7 +136,11 @@ class MatchController extends Controller
                 }
             }
 
-            return compact('match', 'players', 'mySeat', 'state', 'rematch');
+            $visibleState = $engine && method_exists($engine, 'getVisibleState')
+                ? $engine->getVisibleState($state, $mySeat)
+                : $state;
+
+            return compact('match', 'players', 'mySeat', 'rematch') + ['state' => $visibleState];
         });
 
         if (isset($payload['error'])) {
@@ -151,7 +173,7 @@ class MatchController extends Controller
             'players' => $players,
             'me' => ['seat' => $payload['mySeat'], 'user_id' => $userId],
             'state' => $payload['state'],
-            'my_turn' => $match['status'] === 'playing' && (int)($payload['state']['turn'] ?? 0) === $payload['mySeat'],
+            'my_turn' => $match['status'] === 'playing' && $this->isMyTurn($payload['state'], $payload['mySeat'], (int)$match['game_id']),
             'rematch' => $payload['rematch'] ? [
                 'id' => (int)$payload['rematch']['id'],
                 'requester_id' => (int)$payload['rematch']['requester_id'],
@@ -168,9 +190,9 @@ class MatchController extends Controller
         $user = $this->requireAuth(true);
         $userId = (int)$user['id'];
         $input = json_input();
-        $column = (int)($input['column'] ?? -1);
+        $action = is_array($input) ? $input : [];
 
-        $response = Database::transaction(function () use ($id, $userId, $column) {
+        $response = Database::transaction(function () use ($id, $userId, $action) {
             $match = Database::one('SELECT * FROM matches WHERE id = ? FOR UPDATE', [$id]);
             if (!$match || $match['status'] !== 'playing') {
                 return ['error' => 'La partie n\'est plus active.', 'code' => 409];
@@ -186,10 +208,10 @@ class MatchController extends Controller
             $engine = MatchmakingService::engineForGame((int)$match['game_id']);
             if (!$engine) return ['error' => 'Moteur de jeu indisponible', 'code' => 500];
 
-            if (!$engine->validateAction($state, $mySeat, ['column' => $column])) {
+            if (!$engine->validateAction($state, $mySeat, $action)) {
                 return ['error' => 'Action refusée : coup invalide ou ce n\'est pas votre tour.', 'code' => 422];
             }
-            $state = $engine->applyAction($state, $mySeat, ['column' => $column]);
+            $state = $engine->applyAction($state, $mySeat, $action);
 
             $finished = $engine->checkResult($state);
             $settled = null;
@@ -201,28 +223,28 @@ class MatchController extends Controller
                 $match = Database::one('SELECT * FROM matches WHERE id = ?', [$id]);
             } elseif ((int)$match['is_bot'] === 1) {
                 $botSeat = $mySeat === 1 ? 2 : 1;
-                if ((int)$state['turn'] === $botSeat) {
-                    $move = $engine->botMove($state, $botSeat);
-                    if ($move) $state = $engine->applyAction($state, $botSeat, $move);
-                    if ($engine->checkResult($state)) {
-                        $res = $engine->getResult($state);
-                        $winnerSeat = $res['winner_seat'];
-                        $winnerId = $winnerSeat ? (int)($players[$winnerSeat - 1]['uid'] ?? 0) : null;
-                        $settled = RewardService::settle((int)$match['id'], $res['result'], $winnerId);
-                        $match = Database::one('SELECT * FROM matches WHERE id = ?', [$id]);
-                    }
+                $move = $engine->botMove($state, $botSeat);
+                if ($move) $state = $engine->applyAction($state, $botSeat, $move);
+                if ($engine->checkResult($state)) {
+                    $res = $engine->getResult($state);
+                    $winnerSeat = $res['winner_seat'];
+                    $winnerId = $winnerSeat ? (int)($players[$winnerSeat - 1]['uid'] ?? 0) : null;
+                    $settled = RewardService::settle((int)$match['id'], $res['result'], $winnerId);
+                    $match = Database::one('SELECT * FROM matches WHERE id = ?', [$id]);
                 }
             }
 
-            if (!$finished) {
-                Database::run(
-                    'UPDATE match_states SET state_data = ?, current_turn_user_id = ?, version = version + 1 WHERE id = ?',
-                    [json_encode($state, JSON_UNESCAPED_UNICODE),
-                     (int)($players[$state['turn'] - 1]['uid'] ?? 0),
-                     $stateRow['id']]);
-            }
+            Database::run(
+                'UPDATE match_states SET state_data = ?, current_turn_user_id = ?, version = version + 1 WHERE id = ?',
+                [json_encode($state, JSON_UNESCAPED_UNICODE),
+                 $this->turnUserId($engine, $state, $players),
+                 $stateRow['id']]);
 
-            return ['state' => $state, 'match' => $match, 'settled' => $settled, 'players' => $players, 'mySeat' => $mySeat];
+            $visibleState = method_exists($engine, 'getVisibleState')
+                ? $engine->getVisibleState($state, $mySeat)
+                : $state;
+
+            return ['state' => $visibleState, 'match' => $match, 'settled' => $settled];
         });
 
         if (isset($response['error'])) {

@@ -125,7 +125,27 @@ WebSocket n'exige que ce fichier et un serveur de sockets.
 
 **Jeux modulaires** : chaque jeu vit dans `games/<slug>/` avec un moteur
 (`initialize / validateAction / applyAction / getState / checkResult`) appelé par le
-contrôleur — le Puissance 4 sert de référence pour ajouter Dames, Yam's, Bataille…
+contrôleur — le Puissance 4 sert de référence. Jeux disponibles :
+
+| Jeu | Module | Particularités |
+|---|---|---|
+| Puissance 4 | `games/puissance4/` | Tour par tour, chronomètre de tour, forfait après 3 dépassements |
+| Shi-Fu-Mi | `games/shifumi/` | Choix simultanés (15 s), secrets jusqu'à la révélation, forfait si délai dépassé |
+| Tik Tak Toe | `games/tictactoe/` | Morpion 3 × 3, tour par tour, chronomètre et forfait comme le Puissance 4 |
+
+## Ajouter un jeu sur une base existante
+
+Les nouveaux jeux ne nécessitent **aucune modification de schéma** (l'état de partie
+est un JSON générique dans `match_states`). Sur une base déjà installée, exécutez
+manuellement :
+
+```sql
+source database/seeders/20250101_120000_seed_shifumi_tictactoe.sql
+```
+
+(ou via phpMyAdmin). Le fichier est idempotent : il enregistre les jeux Shi-Fu-Mi et
+Tik Tak Toe dans `games` avec leurs 7 files d'attente F → S, sans dupliquer les
+lignes existantes.
 
 ## Sécurité
 - Mots de passe hachés (`password_hash`), sessions PHP, jetons **CSRF** sur toutes

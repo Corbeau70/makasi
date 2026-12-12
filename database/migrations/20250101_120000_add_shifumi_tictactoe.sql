@@ -1,0 +1,22 @@
+-- ============================================================
+--  MAKASI — Migration : ajout des jeux Shi-Fu-Mi et Tik Tak Toe
+--  À exécuter manuellement sur la base existante (phpMyAdmin ou CLI MySQL).
+-- ============================================================
+--
+-- AUCUNE MODIFICATION DE SCHÉMA N'EST REQUISE.
+--
+-- Les deux nouveaux jeux réutilisent intégralement l'architecture existante :
+--   * `games` / `queues`            : catalogue et files d'attente F → S ;
+--   * `matches` / `match_players`   : confrontations et participants ;
+--   * `match_states`                : état JSON de la partie (grille, choix,
+--     tours, chronomètre), validé et appliqué par le moteur côté serveur ;
+--   * `rematches`, stats, portefeuilles : inchangés.
+--
+-- Les données initiales (enregistrement des jeux dans `games`, files
+-- d'attente dans `queues`) sont fournies dans :
+--   database/seeders/20250101_120000_seed_shifumi_tictactoe.sql
+--
+-- Ce fichier ne contient donc aucune instruction DDL : il documente
+-- l'absence de changement de structure pour cette migration.
+-- ============================================================
+SELECT 'Migration Shi-Fu-Mi + Tik Tak Toe : aucune modification de schéma requise.' AS message;
