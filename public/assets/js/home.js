@@ -16,7 +16,7 @@
       slides.forEach((s, k) => { const on = k === i; s.classList.toggle('is-active', on); s.setAttribute('aria-hidden', String(!on)); $$('a', s).forEach((a) => (a.tabIndex = on ? 0 : -1)); });
       dots.forEach((d, k) => d.classList.toggle('is-active', k === i));
     };
-    const play = () => { if (reduce) return; stop(); timer = setInterval(() => go(i + 1), 6500); };
+    const play = () => { if (reduce) return; stop(); timer = setInterval(() => go(i + 1), 4500); };
     const stop = () => { clearInterval(timer); timer = null; };
     car.addEventListener('click', (e) => {
       const b = e.target.closest('[data-car]'), d = e.target.closest('[data-dot]');
