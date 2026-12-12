@@ -2,6 +2,6 @@
 storage/logs/*
 storage/cache/*
 websocket/node_modules/
-public/uploads/avatars/*
+public/uploads/*
 !*.gitkeep
 storage/installed.lock
