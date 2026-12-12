@@ -25,7 +25,17 @@ foreach ($players as $_p) { if ((int)$_p['user_id'] === (int)$user['id']) { $use
     </div>
 
     <div class="board-zone">
-      <div class="p4-board" id="board"></div>
+<?php
+$boardSlug = preg_replace('/[^a-z0-9_]/', '', (string)$game['module_path']);
+$extraMatchConfig = [];
+$boardFile = __DIR__.'/boards/'.($boardSlug !== '' ? $boardSlug : 'puissance4').'.php';
+if (is_file($boardFile)) {
+    include $boardFile;
+} else {
+    echo '<div class="p4-board" id="board"></div>';
+}
+$extraMatchConfig = is_array($extraMatchConfig ?? null) ? $extraMatchConfig : [];
+?>
       <div class="game-overlay overlay-vs" id="vs-overlay">
         <div class="vs-animation">
           <div style="font-size:64px;margin-bottom:10px">⚔️</div>
@@ -93,6 +103,8 @@ window.MATCH = {
   isBot: <?= $match['is_bot'] ? 'true' : 'false' ?>,
   vsKey: 'makasi_vs_<?= (int)$match['id'] ?>'
 };
+Object.assign(window.MATCH, <?= json_encode($extraMatchConfig, JSON_UNESCAPED_UNICODE) ?>);
 </script>
-<script src="<?= asset('js/game.js') ?>"></script>
+<script src="<?= asset('js/match-core.js') ?>"></script>
+<script src="<?= asset('js/games/'.e($boardSlug !== '' ? $boardSlug : 'puissance4').'.js') ?>"></script>
 <?php $scripts = ob_get_clean(); ?>
